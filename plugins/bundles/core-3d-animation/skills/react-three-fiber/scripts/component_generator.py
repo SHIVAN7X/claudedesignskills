@@ -146,20 +146,23 @@ class R3FComponentGenerator:
         for event in self.events:
             if event.startswith('on'):
                 handler_name = event[2:].lower()
-                handlers.append(f'{event}={(e) => console.log("{handler_name}", e)}')
+                handlers.append(f'{event}={{(e) => console.log("{handler_name}", e)}}')
             else:
-                handlers.append(f'on{event.capitalize()}={(e) => console.log("{event}", e)}')
+                handlers.append(f'on{event[0].upper() + event[1:]}={{(e) => console.log("{event}", e)}}')
 
         return "\n      ".join(handlers)
 
     def _generate_box(self) -> str:
         """Generate basic box component."""
         imports = self._get_imports()
+        extra_props = [p for p in self.props if p not in ('position', 'color')]
+        self.props = ['position', 'color'] + extra_props
         props_interface = self._get_props_interface()
-        props_sig = self._get_props_signature()
 
         default_props = ["position = [0, 0, 0]", "color = 'orange'"]
-        props_str = ', '.join(default_props + self.props)
+        props_str = ', '.join(default_props + extra_props)
+        props_type = f': {self.name}Props' if self.typescript else ''
+        props_sig = f"({{ {props_str} }}{props_type})"
 
         return f"""{imports}
 {props_interface}
@@ -288,7 +291,7 @@ export function {self.name}{props_sig} {{
   const meshRef = useRef{f'<THREE.Mesh>(null!)' if self.typescript else '()'}
 
   useFrame((state, delta) => {{
-    {chr(10).join(f'    {line}' for line in animation_code)}
+{chr(10).join(f'    {line}' for line in animation_code)}
   }})
 
   return (
@@ -334,8 +337,7 @@ export function {self.name}{props_sig} {{
         """Generate instanced mesh component for performance."""
         imports = ["import { useRef, useMemo } from 'react'"]
         imports.append("import { useFrame } from '@react-three/fiber'")
-        if self.typescript:
-            imports.append("import * as THREE from 'three'")
+        imports.append("import * as THREE from 'three'")
 
         return f"""{chr(10).join(imports)}
 
@@ -393,8 +395,7 @@ export function {self.name}({{ count = 1000 }}) {{
         """Generate camera rig component."""
         imports = ["import { useRef } from 'react'"]
         imports.append("import { useFrame } from '@react-three/fiber'")
-        if self.typescript:
-            imports.append("import * as THREE from 'three'")
+        imports.append("import * as THREE from 'three'")
 
         return f"""{chr(10).join(imports)}
 
@@ -426,11 +427,14 @@ export function {self.name}({{ children }}) {{
 
     def _generate_lighting(self) -> str:
         """Generate lighting setup component."""
+        three_import = "import * as THREE from 'three'\n" if self.typescript else ''
+        ref_type = '<THREE.DirectionalLight>(null!)' if self.typescript else '()'
+
         return f"""import {{ useRef }} from 'react'
 import {{ useFrame }} from '@react-three/fiber'
-
+{three_import}
 export function {self.name}() {{
-  const lightRef = useRef()
+  const lightRef = useRef{ref_type}
 
   useFrame((state) => {{
     const time = state.clock.elapsedTime
@@ -489,27 +493,27 @@ import {{ OrbitControls, Environment, ContactShadows }} from '@react-three/drei'
 function Scene() {{
   return (
     <>
-      {/* Lighting */}
+      {{/* Lighting */}}
       <ambientLight intensity={{0.5}} />
       <directionalLight position={{[5, 5, 5]}} intensity={{1}} castShadow />
 
-      {/* 3D Objects */}
+      {{/* 3D Objects */}}
       <mesh position={{[0, 1, 0]}} castShadow>
         <boxGeometry args={{[1, 1, 1]}} />
         <meshStandardMaterial color="orange" />
       </mesh>
 
-      {/* Ground */}
+      {{/* Ground */}}
       <mesh rotation={{[-Math.PI / 2, 0, 0]}} position={{[0, 0, 0]}} receiveShadow>
         <planeGeometry args={{[10, 10]}} />
         <meshStandardMaterial color="#808080" />
       </mesh>
 
-      {/* Environment */}
+      {{/* Environment */}}
       <Environment preset="city" />
       <ContactShadows position={{[0, 0, 0]}} opacity={{0.5}} scale={{10}} blur={{1}} far={{10}} />
 
-      {/* Camera Controls */}
+      {{/* Camera Controls */}}
       <OrbitControls makeDefault />
     </>
   )
@@ -551,6 +555,9 @@ export function {self.name}{props_sig} {{
 
 
 def main():
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8')
+        sys.stderr.reconfigure(encoding='utf-8')
     parser = argparse.ArgumentParser(
         description='Generate React Three Fiber component boilerplate',
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -634,7 +641,7 @@ def main():
 
         # Output
         if args.output:
-            with open(args.output, 'w') as f:
+            with open(args.output, 'w', encoding='utf-8') as f:
                 f.write(code)
             print(f"✅ Generated {args.name} component → {args.output}")
         else:
