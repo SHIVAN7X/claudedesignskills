@@ -10,7 +10,7 @@ import bpy
 import os
 import sys
 
-argv = sys.argv[argv.index("--") + 1:] if "--" in sys.argv else []
+argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 input_dir = argv[0] if argv else "/models"
 output_dir = argv[1] if len(argv) > 1 else input_dir + "_gltf"
 
@@ -23,11 +23,17 @@ for blend_file in blend_files:
     output_path = os.path.join(output_dir, blend_file.replace('.blend', '.glb'))
 
     bpy.ops.wm.open_mainfile(filepath=input_path)
-    bpy.ops.export_scene.gltf(
-        filepath=output_path,
-        export_format='GLB',
-        export_apply=True,
-        export_draco_mesh_compression_enable=True,
-        export_draco_mesh_compression_level=6
-    )
+    export_args = dict(filepath=output_path, export_format='GLB', export_apply=True)
+    try:
+        bpy.ops.export_scene.gltf(
+            **export_args,
+            export_draco_mesh_compression_enable=True,
+            export_draco_mesh_compression_level=6
+        )
+    except RuntimeError as e:
+        # The Draco library can be missing or blocked (e.g. by Windows Smart App Control)
+        if 'draco' not in str(e).lower():
+            raise
+        print(f"Draco compression unavailable, exporting uncompressed: {blend_file}")
+        bpy.ops.export_scene.gltf(**export_args)
     print(f"Exported: {blend_file}")

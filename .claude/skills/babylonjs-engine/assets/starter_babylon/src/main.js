@@ -18,6 +18,9 @@ import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugi
 // Import side effects for picking
 import '@babylonjs/core/Culling/ray.js';
 import '@babylonjs/core/Collisions/collisionCoordinator.js';
+// Import side effects for shadows and physics
+import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent.js';
+import '@babylonjs/core/Physics/joinedPhysicsEngineComponent.js';
 
 const canvas = document.getElementById('renderCanvas');
 const engine = new Engine(canvas, true, {
@@ -83,7 +86,7 @@ const createScene = async function() {
   const pbrMaterial = new PBRMaterial('pbrMat', scene);
   pbrMaterial.metallic = 1.0;
   pbrMaterial.roughness = 0.3;
-  pbrMaterial.baseColor = new Color3(0.9, 0.1, 0.1);
+  pbrMaterial.albedoColor = new Color3(0.9, 0.1, 0.1);
   sphere1.material = pbrMaterial;
 
   shadowGenerator.addShadowCaster(sphere1);
@@ -121,7 +124,7 @@ const createScene = async function() {
   const metallicMaterial = new PBRMaterial('metallicMat', scene);
   metallicMaterial.metallic = 0.9;
   metallicMaterial.roughness = 0.1;
-  metallicMaterial.baseColor = new Color3(0.8, 0.8, 0.9);
+  metallicMaterial.albedoColor = new Color3(0.8, 0.8, 0.9);
   sphere2.material = metallicMaterial;
 
   shadowGenerator.addShadowCaster(sphere2);
@@ -167,7 +170,7 @@ const createScene = async function() {
       const randomMaterial = new PBRMaterial('mat' + sphereCount, scene);
       randomMaterial.metallic = Math.random();
       randomMaterial.roughness = Math.random() * 0.5 + 0.2;
-      randomMaterial.baseColor = new Color3(
+      randomMaterial.albedoColor = new Color3(
         Math.random(),
         Math.random(),
         Math.random()
